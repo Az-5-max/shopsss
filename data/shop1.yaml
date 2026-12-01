@@ -1,0 +1,28 @@
+﻿shop: Связной
+categories:
+  - id: 1
+    name: Смартфоны
+    products:
+      - id: 10
+        name: iPhone 15
+        price: 99990
+        quantity: 5
+        parameters:
+          color: black
+          memory: 256GB
+      - id: 11
+        name: Samsung Galaxy S24
+        price: 79990
+        quantity: 3
+        parameters:
+          color: white
+          memory: 128GB
+  - id: 2
+    name: Наушники
+    products:
+      - id: 20
+        name: AirPods Pro
+        price: 24990
+        quantity: 10
+        parameters:
+          color: white

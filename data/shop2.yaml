@@ -1,0 +1,22 @@
+﻿shop: М.Видео
+categories:
+  - id: 1
+    name: Смартфоны
+    products:
+      - id: 30
+        name: Xiaomi 14
+        price: 59990
+        quantity: 7
+        parameters:
+          color: black
+          memory: 256GB
+  - id: 3
+    name: Ноутбуки
+    products:
+      - id: 40
+        name: MacBook Air M3
+        price: 149990
+        quantity: 2
+        parameters:
+          color: silver
+          memory: 512GB
