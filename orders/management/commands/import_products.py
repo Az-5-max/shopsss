@@ -24,33 +24,52 @@ class Command(BaseCommand):
         shop.filename = path
         shop.save()
 
+        # 1) Категории — могут быть списком {id, name}
+        categories = {}
         for cat in data.get('categories', []):
             category, _ = Category.objects.get_or_create(
                 id=cat['id'], defaults={'name': cat['name']})
             category.name = cat['name']
             category.save()
             category.shops.add(shop)
+            categories[cat['id']] = category
 
-            for prod in cat.get('products', []):
-                product, _ = Product.objects.update_or_create(
-                    article=str(prod['id']),
-                    defaults={
-                        'name': prod['name'],
-                        'category': category,
-                        'shop': shop,
-                        'price': prod['price'],
-                        'quantity': prod['quantity'],
-                        'external_id': prod['id'],
-                    },
-                )
-                ProductInfo.objects.update_or_create(
-                    product=product, shop=shop, article=str(prod['id']),
-                    defaults={'price': prod['price'],
-                              'quantity': prod['quantity']},
-                )
-                product.parameters.all().delete()
-                for p_name, p_value in prod.get('parameters', {}).items():
-                    ProductParameter.objects.create(
-                        product=product, name=p_name, value=str(p_value))
+        # 2) Товары: поддерживаем оба формата YAML —
+        #    а) плоский список goods[] на верхнем уровне (как в задании)
+        #    б) вложенные products[] внутри категорий (обратная совместимость)
+        goods = data.get('goods')
+        if goods is None:
+            goods = []
+            for cat in data.get('categories', []):
+                for prod in cat.get('products', []):
+                    prod = dict(prod)
+                    prod.setdefault('category', cat['id'])
+                    goods.append(prod)
+
+        for prod in goods:
+            cat_id = prod.get('category')
+            category = categories.get(cat_id)
+            if category is None and cat_id is not None:
+                category, _ = Category.objects.get_or_create(
+                    id=cat_id, defaults={'name': f'Category {cat_id}'})
+                categories[cat_id] = category
+
+            product, _ = Product.objects.update_or_create(
+                article=str(prod['id']),
+                defaults={
+                    'name': prod['name'],
+                    'category': category,
+                    'external_id': prod['id'],
+                },
+            )
+            ProductInfo.objects.update_or_create(
+                product=product, shop=shop, article=str(prod['id']),
+                defaults={'price': prod['price'],
+                          'quantity': prod['quantity']},
+            )
+            product.parameters.all().delete()
+            for p_name, p_value in prod.get('parameters', {}).items():
+                ProductParameter.objects.create(
+                    product=product, name=p_name, value=str(p_value))
 
         self.stdout.write(self.style.SUCCESS(f'Imported: {path}'))

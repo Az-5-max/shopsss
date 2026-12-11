@@ -21,8 +21,8 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ('name', 'category', 'shop', 'price', 'quantity')
-    list_filter = ('shop', 'category')
+    list_display = ('name', 'category', 'article', 'is_active')
+    list_filter = ('category', 'is_active')
     search_fields = ('name', 'article')
 
 

@@ -32,17 +32,20 @@ class Category(models.Model):
 
 
 class Product(models.Model):
+    """Карточка товара. Магазин, цена и остаток — в ProductInfo."""
     name = models.CharField(max_length=200)
     category = models.ForeignKey(Category, related_name='products',
                                  on_delete=models.CASCADE)
-    shop = models.ForeignKey(Shop, related_name='products',
-                             on_delete=models.CASCADE)
     description = models.TextField(blank=True)
-    quantity = models.PositiveIntegerField(default=0)
-    price = models.DecimalField(max_digits=10, decimal_places=2)
     article = models.CharField(max_length=50, unique=True)
     external_id = models.PositiveIntegerField(blank=True, null=True)
     is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
 
     class Meta:
         ordering = ['name']

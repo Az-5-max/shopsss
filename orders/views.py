@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model, authenticate
 from django.core.mail import send_mail
 from django.db import transaction
+from django.conf import settings
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -63,11 +64,18 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
 
 class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Product.objects.filter(is_active=True).select_related(
-        'category', 'shop').prefetch_related('parameters', 'info')
+        'category').prefetch_related('parameters', 'info__shop')
     serializer_class = ProductSerializer
     permission_classes = [permissions.AllowAny]
-    filterset_fields = ['category', 'shop']
+    filterset_fields = ['category']
     search_fields = ['name']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        shop_id = self.request.query_params.get('shop')
+        if shop_id:
+            qs = qs.filter(info__shop_id=shop_id).distinct()
+        return qs
 
 
 class ContactViewSet(viewsets.ModelViewSet):
@@ -140,14 +148,38 @@ class BasketViewSet(viewsets.ViewSet):
                 pi = item.product_info
                 pi.quantity -= item.quantity
                 pi.save()
-                pi.product.quantity = pi.quantity
-                pi.product.save()
 
+        # 1) Письмо клиенту — подтверждение приёма заказа
         send_mail(
             'Заказ оформлен',
             f'Ваш заказ №{order.id} принят.',
             'noreply@shop.local', [request.user.email], fail_silently=True,
         )
+
+        # 2) Письмо администратору — накладная для исполнения заказа
+        invoice_lines = [
+            f'{item.product_info.product.name} — {item.quantity} шт. '
+            f'× {item.price} = {item.quantity * item.price}'
+            for item in order.items.select_related('product_info__product')
+        ]
+        admin_message = (
+            f'Новый заказ №{order.id}\n'
+            f'Клиент: {request.user.email}\n'
+            f'Адрес: {contact.city}, {contact.street} {contact.house}, '
+            f'кв. {contact.apartment}\n'
+            f'Телефон: {contact.phone}\n\n'
+            f'Состав заказа:\n' + '\n'.join(invoice_lines) +
+            f'\n\nИтого: {order.total_sum()}'
+        )
+        admin_email = getattr(settings, 'ADMIN_EMAIL', 'admin@shop.local')
+        send_mail(
+            f'Накладная по заказу №{order.id}',
+            admin_message,
+            'noreply@shop.local',
+            [admin_email],
+            fail_silently=True,
+        )
+
         return Response({'status': 'confirmed', 'order_id': order.id})
 
 
